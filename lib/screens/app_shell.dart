@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../database/oracle_connection.dart';
 import '../widgets/app_page.dart';
 import '../widgets/sidebar.dart';
+import 'anggota_screen.dart';
 import 'buku_screen.dart';
 import 'dashboard_screen.dart';
+import 'petugas_screen.dart';
 import 'placeholder_screen.dart';
 
 /// Kerangka utama: sidebar navigasi + area konten.
@@ -39,6 +41,8 @@ class _AppShellState extends State<AppShell> {
             child: switch (_page) {
               AppPage.dashboard => DashboardScreen(connection: widget.connection),
               AppPage.buku => BukuScreen(connection: widget.connection),
+              AppPage.anggota => AnggotaScreen(connection: widget.connection),
+              AppPage.petugas => PetugasScreen(connection: widget.connection),
               _ => PlaceholderScreen(page: _page),
             },
           ),

@@ -23,7 +23,7 @@ void main() {
     ));
     expect(find.text('Koneksi database'), findsOneWidget);
 
-    await tester.tap(find.text('Data Anggota'));
+    await tester.tap(find.text('Peminjaman'));
     await tester.pump();
     expect(find.text('Modul ini akan dikerjakan pada tahap berikutnya.'),
         findsOneWidget);
