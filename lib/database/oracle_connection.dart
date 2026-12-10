@@ -85,6 +85,21 @@ class OracleConnection {
     }
   }
 
+  /// Menjalankan beberapa perintah sebagai satu transaksi (semua berhasil
+  /// atau semuanya dibatalkan).
+  Future<T> transaction<T>(Future<T> Function(DbSession tx) action) async {
+    await open();
+    try {
+      return await _driver.transaction(action);
+    } on DatabaseException {
+      rethrow;
+    } catch (e) {
+      throw DatabaseException(
+          'Transaksi gagal dan dibatalkan. Detail: $e',
+          cause: e);
+    }
+  }
+
   /// Uji koneksi sederhana.
   Future<void> ping() async {
     await query('SELECT 1 AS ok FROM DUAL');

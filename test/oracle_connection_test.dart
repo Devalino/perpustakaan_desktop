@@ -34,6 +34,10 @@ class FakeDriver implements OracleDriver {
       1;
 
   @override
+  Future<T> transaction<T>(Future<T> Function(DbSession tx) action) =>
+      action(_FakeSession());
+
+  @override
   Future<void> close() async => closed = true;
 }
 
@@ -75,4 +79,16 @@ void main() {
         password: 'c');
     expect(c.ping(), throwsA(isA<DatabaseException>()));
   });
+}
+
+class _FakeSession implements DbSession {
+  @override
+  Future<List<Map<String, Object?>>> query(String sql,
+          [Map<String, Object?> binds = const {}]) async =>
+      [];
+
+  @override
+  Future<int> execute(String sql,
+          [Map<String, Object?> binds = const {}]) async =>
+      1;
 }

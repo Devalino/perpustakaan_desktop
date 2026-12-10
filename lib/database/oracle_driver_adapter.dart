@@ -3,6 +3,67 @@ import 'package:oracledb/oracledb.dart' as ora;
 import 'database_exception.dart';
 import 'oracle_driver.dart';
 
+String _pesan(ora.OracleException e) {
+  final hint = switch (e.errorCode) {
+    1017 => ' Username atau password salah.',
+    12541 => ' Listener Oracle tidak aktif atau host/port salah.',
+    12514 => ' Service name pada DSN tidak dikenal (cek FREEPDB1).',
+    _ => '',
+  };
+  return '${e.code}: ${e.message}.$hint';
+}
+
+DatabaseException _wrap(ora.OracleException e) =>
+    DatabaseException(_pesan(e), cause: e, code: e.errorCode);
+
+Future<List<Map<String, Object?>>> _runQuery(
+  ora.OracleConnection conn,
+  String sql,
+  Map<String, Object?> binds,
+) async {
+  try {
+    final result = await conn.execute(sql, binds.isEmpty ? null : binds);
+    return result.rows
+        .map((row) => Map<String, Object?>.from(row.toMap()))
+        .toList();
+  } on ora.OracleException catch (e) {
+    throw _wrap(e);
+  }
+}
+
+Future<int> _runExecute(
+  ora.OracleConnection conn,
+  String sql,
+  Map<String, Object?> binds,
+) async {
+  try {
+    final result = await conn.execute(sql, binds.isEmpty ? null : binds);
+    return result.rowsAffected ?? 0;
+  } on ora.OracleException catch (e) {
+    throw _wrap(e);
+  }
+}
+
+class _OracleSession implements DbSession {
+  _OracleSession(this._conn);
+
+  final ora.OracleConnection _conn;
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String sql, [
+    Map<String, Object?> binds = const {},
+  ]) =>
+      _runQuery(_conn, sql, binds);
+
+  @override
+  Future<int> execute(
+    String sql, [
+    Map<String, Object?> binds = const {},
+  ]) =>
+      _runExecute(_conn, sql, binds);
+}
+
 /// Implementasi [OracleDriver] memakai package `oracledb` (driver Dart murni,
 /// tanpa Oracle Instant Client). Hanya file ini yang memanggil API package.
 class OracleDbDriver implements OracleDriver {
@@ -27,7 +88,7 @@ class OracleDbDriver implements OracleDriver {
         password: password,
       );
     } on ora.OracleException catch (e) {
-      throw DatabaseException(_pesan(e), cause: e, code: e.errorCode);
+      throw _wrap(e);
     }
   }
 
@@ -35,17 +96,8 @@ class OracleDbDriver implements OracleDriver {
   Future<List<Map<String, Object?>>> query(
     String sql, [
     Map<String, Object?> binds = const {},
-  ]) async {
-    final conn = _requireConn();
-    try {
-      final result = await conn.execute(sql, binds.isEmpty ? null : binds);
-      return result.rows
-          .map((row) => Map<String, Object?>.from(row.toMap()))
-          .toList();
-    } on ora.OracleException catch (e) {
-      throw DatabaseException(_pesan(e), cause: e, code: e.errorCode);
-    }
-  }
+  ]) =>
+      _runQuery(_requireConn(), sql, binds);
 
   @override
   Future<int> execute(
@@ -54,16 +106,35 @@ class OracleDbDriver implements OracleDriver {
   ]) async {
     final conn = _requireConn();
     try {
-      final result = await conn.execute(sql, binds.isEmpty ? null : binds);
+      final affected = await _runExecute(conn, sql, binds);
       await conn.commit();
-      return result.rowsAffected ?? 0;
-    } on ora.OracleException catch (e) {
-      try {
-        await conn.rollback();
-      } catch (_) {
-        // Abaikan: error asli lebih penting untuk dilaporkan.
-      }
-      throw DatabaseException(_pesan(e), cause: e, code: e.errorCode);
+      return affected;
+    } catch (e) {
+      await _tryRollback(conn);
+      if (e is ora.OracleException) throw _wrap(e);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<T> transaction<T>(Future<T> Function(DbSession tx) action) async {
+    final conn = _requireConn();
+    try {
+      final result = await action(_OracleSession(conn));
+      await conn.commit();
+      return result;
+    } catch (e) {
+      await _tryRollback(conn);
+      if (e is ora.OracleException) throw _wrap(e);
+      rethrow;
+    }
+  }
+
+  Future<void> _tryRollback(ora.OracleConnection conn) async {
+    try {
+      await conn.rollback();
+    } catch (_) {
+      // Abaikan: error asli lebih penting untuk dilaporkan.
     }
   }
 
@@ -72,15 +143,5 @@ class OracleDbDriver implements OracleDriver {
     final conn = _conn;
     _conn = null;
     await conn?.close();
-  }
-
-  String _pesan(ora.OracleException e) {
-    final hint = switch (e.errorCode) {
-      1017 => ' Username atau password salah.',
-      12541 => ' Listener Oracle tidak aktif atau host/port salah.',
-      12514 => ' Service name pada DSN tidak dikenal (cek FREEPDB1).',
-      _ => '',
-    };
-    return '${e.code}: ${e.message}.$hint';
   }
 }

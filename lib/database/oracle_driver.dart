@@ -1,3 +1,17 @@
+/// Sesi di dalam satu transaksi: perintah tidak di-commit satu per satu.
+abstract class DbSession {
+  Future<List<Map<String, Object?>>> query(
+    String sql, [
+    Map<String, Object?> binds = const {},
+  ]);
+
+  /// Mengembalikan jumlah baris yang terpengaruh (tanpa commit).
+  Future<int> execute(
+    String sql, [
+    Map<String, Object?> binds = const {},
+  ]);
+}
+
 /// Batas antara aplikasi dan package `oracledb`.
 ///
 /// Seluruh pemanggilan API `oracledb` hanya boleh ada di implementasi
@@ -22,6 +36,10 @@ abstract class OracleDriver {
     String sql, [
     Map<String, Object?> binds = const {},
   ]);
+
+  /// Menjalankan [action] sebagai satu transaksi: COMMIT bila selesai tanpa
+  /// error, ROLLBACK bila ada error apa pun (error diteruskan ke pemanggil).
+  Future<T> transaction<T>(Future<T> Function(DbSession tx) action);
 
   Future<void> close();
 }

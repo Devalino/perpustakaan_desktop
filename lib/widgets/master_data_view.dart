@@ -7,31 +7,33 @@ class MasterDataView extends StatelessWidget {
   const MasterDataView({
     super.key,
     required this.title,
-    required this.addLabel,
+    this.addLabel,
     required this.searchHint,
     required this.searchController,
     required this.onSearchChanged,
-    required this.onAdd,
+    this.onAdd,
     required this.onRetry,
     required this.loading,
     required this.error,
     required this.isEmpty,
     required this.emptyText,
     required this.table,
+    this.extra,
   });
 
   final String title;
-  final String addLabel;
+  final String? addLabel;
   final String searchHint;
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final VoidCallback onRetry;
   final bool loading;
   final String? error;
   final bool isEmpty;
   final String emptyText;
   final Widget table;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -51,14 +53,19 @@ class MasterDataView extends StatelessWidget {
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-              FilledButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: Text(addLabel),
-              ),
+              if (onAdd != null && addLabel != null)
+                FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add),
+                  label: Text(addLabel!),
+                ),
             ],
           ),
           const SizedBox(height: 20),
+          if (extra != null) ...[
+            extra!,
+            const SizedBox(height: 16),
+          ],
           SizedBox(
             width: 380,
             child: TextField(

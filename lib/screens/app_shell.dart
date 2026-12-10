@@ -6,6 +6,8 @@ import '../widgets/sidebar.dart';
 import 'anggota_screen.dart';
 import 'buku_screen.dart';
 import 'dashboard_screen.dart';
+import 'peminjaman_screen.dart';
+import 'pengembalian_screen.dart';
 import 'petugas_screen.dart';
 import 'placeholder_screen.dart';
 
@@ -43,6 +45,10 @@ class _AppShellState extends State<AppShell> {
               AppPage.buku => BukuScreen(connection: widget.connection),
               AppPage.anggota => AnggotaScreen(connection: widget.connection),
               AppPage.petugas => PetugasScreen(connection: widget.connection),
+              AppPage.peminjaman =>
+                PeminjamanScreen(connection: widget.connection),
+              AppPage.pengembalian =>
+                PengembalianScreen(connection: widget.connection),
               _ => PlaceholderScreen(page: _page),
             },
           ),
