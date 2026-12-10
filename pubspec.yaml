@@ -1,0 +1,27 @@
+name: perpustakaan_desktop
+description: Aplikasi Perpustakaan Desktop (Flutter Windows + Oracle Database).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Koneksi Oracle. Samakan versinya dengan yang dipakai di pubspec KopMa
+  # (ganti `any` dengan constraint yang sama, mis. ^x.y.z).
+  oracledb: ^1.6.0
+
+  # Pembuatan, preview, dan pencetakan PDF (dipakai di tahap Laporan).
+  pdf: ^3.11.1
+  printing: ^5.13.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

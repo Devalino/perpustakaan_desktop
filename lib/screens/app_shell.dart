@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+
+import '../database/oracle_connection.dart';
+import '../widgets/app_page.dart';
+import '../widgets/sidebar.dart';
+import 'buku_screen.dart';
+import 'dashboard_screen.dart';
+import 'placeholder_screen.dart';
+
+/// Kerangka utama: sidebar navigasi + area konten.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, required this.connection});
+
+  final OracleConnection connection;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  AppPage _page = AppPage.dashboard;
+
+  @override
+  void dispose() {
+    widget.connection.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Row(
+        children: [
+          Sidebar(
+            selected: _page,
+            onSelect: (p) => setState(() => _page = p),
+          ),
+          Expanded(
+            child: switch (_page) {
+              AppPage.dashboard => DashboardScreen(connection: widget.connection),
+              AppPage.buku => BukuScreen(connection: widget.connection),
+              _ => PlaceholderScreen(page: _page),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
