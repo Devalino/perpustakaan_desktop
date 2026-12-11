@@ -6,10 +6,10 @@ import '../widgets/sidebar.dart';
 import 'anggota_screen.dart';
 import 'buku_screen.dart';
 import 'dashboard_screen.dart';
+import 'laporan_screen.dart';
 import 'peminjaman_screen.dart';
 import 'pengembalian_screen.dart';
 import 'petugas_screen.dart';
-import 'placeholder_screen.dart';
 
 /// Kerangka utama: sidebar navigasi + area konten.
 class AppShell extends StatefulWidget {
@@ -49,7 +49,7 @@ class _AppShellState extends State<AppShell> {
                 PeminjamanScreen(connection: widget.connection),
               AppPage.pengembalian =>
                 PengembalianScreen(connection: widget.connection),
-              _ => PlaceholderScreen(page: _page),
+              AppPage.laporan => LaporanScreen(connection: widget.connection),
             },
           ),
         ],

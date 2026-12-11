@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../database/oracle_connection.dart';
+import '../repositories/dashboard_repository.dart';
 import '../theme/app_theme.dart';
 
-enum _Status { idle, testing, ok, failed }
+enum _Status { loading, ok, failed }
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.connection});
@@ -15,18 +16,27 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  _Status _status = _Status.idle;
-  String _message = 'Koneksi belum diuji.';
+  late final DashboardRepository _repo = DashboardRepository(widget.connection);
+  _Status _status = _Status.loading;
+  String _message = 'Menghubungkan ke database...';
+  RingkasanDashboard? _data;
 
-  Future<void> _test() async {
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
     setState(() {
-      _status = _Status.testing;
-      _message = 'Menguji koneksi...';
+      _status = _Status.loading;
+      _message = 'Menghubungkan ke database...';
     });
     try {
-      await widget.connection.ping();
+      final data = await _repo.ringkasan();
       if (!mounted) return;
       setState(() {
+        _data = data;
         _status = _Status.ok;
         _message = 'Terhubung ke Oracle.';
       });
@@ -44,10 +54,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final color = switch (_status) {
       _Status.ok => AppColors.success,
       _Status.failed => AppColors.danger,
-      _ => AppColors.muted,
+      _Status.loading => AppColors.muted,
     };
+    final d = _data;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,14 +71,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 24),
-          const Wrap(
+          Wrap(
             spacing: 16,
             runSpacing: 16,
             children: [
-              _StatTile(label: 'Judul buku', icon: Icons.menu_book_outlined),
-              _StatTile(label: 'Anggota', icon: Icons.people_outline),
-              _StatTile(label: 'Sedang dipinjam', icon: Icons.outbox_outlined),
-              _StatTile(label: 'Petugas', icon: Icons.badge_outlined),
+              _StatTile(
+                  label: 'Judul buku',
+                  icon: Icons.menu_book_outlined,
+                  value: d?.judulBuku),
+              _StatTile(
+                  label: 'Anggota',
+                  icon: Icons.people_outline,
+                  value: d?.anggota),
+              _StatTile(
+                  label: 'Petugas',
+                  icon: Icons.badge_outlined,
+                  value: d?.petugas),
+              _StatTile(
+                  label: 'Sedang dipinjam',
+                  icon: Icons.outbox_outlined,
+                  value: d?.sedangDipinjam),
+              _StatTile(
+                  label: 'Terlambat',
+                  icon: Icons.warning_amber_outlined,
+                  value: d?.terlambat,
+                  alert: (d?.terlambat ?? 0) > 0),
             ],
           ),
           const SizedBox(height: 24),
@@ -91,8 +119,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(width: 16),
                   FilledButton(
-                    onPressed: _status == _Status.testing ? null : _test,
-                    child: const Text('Uji koneksi'),
+                    onPressed: _status == _Status.loading ? null : _refresh,
+                    child: const Text('Muat ulang'),
                   ),
                 ],
               ),
@@ -105,25 +133,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.icon});
+  const _StatTile({
+    required this.label,
+    required this.icon,
+    required this.value,
+    this.alert = false,
+  });
 
   final String label;
   final IconData icon;
+  final int? value;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
+    final accent = alert ? AppColors.danger : AppColors.accent;
     return SizedBox(
-      width: 220,
+      width: 200,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.accent),
+              Icon(icon, color: accent),
               const SizedBox(height: 14),
-              const Text('–',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600)),
+              Text(
+                value?.toString() ?? '-',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w600,
+                  color: alert ? AppColors.danger : null,
+                ),
+              ),
               const SizedBox(height: 2),
               Text(label, style: const TextStyle(color: AppColors.muted)),
             ],
