@@ -18,25 +18,22 @@ class PeminjamanRepository {
 
   final OracleConnection _db;
 
-  /// Daftar peminjaman. [status] opsional: 'DIPINJAM' atau 'KEMBALI'.
+  /// Daftar peminjaman dari view v_peminjaman_ringkas.
+  /// [status] opsional: 'DIPINJAM' atau 'KEMBALI'.
   Future<List<PeminjamanRingkas>> list({
     String keyword = '',
     String? status,
   }) async {
     final k = '%${keyword.trim().toUpperCase()}%';
     final rows = await _db.query(
-      'SELECT p.id_peminjaman, a.nama_anggota, t.nama_petugas, '
-      "TO_CHAR(p.tanggal_pinjam, 'YYYY-MM-DD') AS tanggal_pinjam, "
-      "TO_CHAR(p.tanggal_jatuh_tempo, 'YYYY-MM-DD') AS tanggal_jatuh_tempo, "
-      'p.status_peminjaman, '
-      '(SELECT NVL(SUM(d.jumlah), 0) FROM detail_peminjaman d '
-      ' WHERE d.id_peminjaman = p.id_peminjaman) AS total_buku '
-      'FROM peminjaman p '
-      'JOIN anggota a ON a.id_anggota = p.id_anggota '
-      'JOIN petugas t ON t.id_petugas = p.id_petugas '
-      'WHERE (UPPER(p.id_peminjaman) LIKE :k1 OR UPPER(a.nama_anggota) LIKE :k2) '
-      '${status == null ? '' : 'AND p.status_peminjaman = :st '}'
-      'ORDER BY p.tanggal_pinjam DESC, p.id_peminjaman DESC',
+      'SELECT id_peminjaman, nama_anggota, nama_petugas, '
+      "TO_CHAR(tanggal_pinjam, 'YYYY-MM-DD') AS tanggal_pinjam, "
+      "TO_CHAR(tanggal_jatuh_tempo, 'YYYY-MM-DD') AS tanggal_jatuh_tempo, "
+      'status_peminjaman, total_buku '
+      'FROM v_peminjaman_ringkas '
+      'WHERE (UPPER(id_peminjaman) LIKE :k1 OR UPPER(nama_anggota) LIKE :k2) '
+      '${status == null ? '' : 'AND status_peminjaman = :st '}'
+      'ORDER BY tanggal_pinjam DESC, id_peminjaman DESC',
       {'k1': k, 'k2': k, if (status != null) 'st': status},
     );
     return rows.map(PeminjamanRingkas.fromMap).toList();
