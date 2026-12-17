@@ -5,8 +5,8 @@ import 'oracle_driver.dart';
 
 String _pesan(ora.OracleException e) {
   final hint = switch (e.errorCode) {
+    12150 || 12541 =>' Listener Oracle tidak aktif. Jalankan lsnrctl start, lalu klik Muat ulang.',
     1017 => ' Username atau password salah.',
-    12541 => ' Listener Oracle tidak aktif atau host/port salah.',
     12514 => ' Service name pada DSN tidak dikenal (cek FREEPDB1).',
     _ => '',
   };
