@@ -5,8 +5,8 @@ import 'oracle_driver.dart';
 
 String _pesan(ora.OracleException e) {
   final hint = switch (e.errorCode) {
-    12150 || 12541 =>' Listener Oracle tidak aktif. Jalankan lsnrctl start, lalu klik Muat ulang.',
     1017 => ' Username atau password salah.',
+    12541 => ' Listener Oracle tidak aktif atau host/port salah.',
     12514 => ' Service name pada DSN tidak dikenal (cek FREEPDB1).',
     _ => '',
   };
@@ -62,6 +62,23 @@ class _OracleSession implements DbSession {
     Map<String, Object?> binds = const {},
   ]) =>
       _runExecute(_conn, sql, binds);
+
+  @override
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  ) async {
+    try {
+      final result = await _conn.execute(sql, {
+        ...binds,
+        outName: ora.OracleBind.out(type: ora.OracleDbType.varchar, maxSize: 20),
+      });
+      return result.outBinds[outName]?.toString();
+    } on ora.OracleException catch (e) {
+      throw _wrap(e);
+    }
+  }
 }
 
 /// Implementasi [OracleDriver] memakai package `oracledb` (driver Dart murni,
@@ -135,6 +152,27 @@ class OracleDbDriver implements OracleDriver {
       await conn.rollback();
     } catch (_) {
       // Abaikan: error asli lebih penting untuk dilaporkan.
+    }
+  }
+
+  @override
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  ) async {
+    final conn = _requireConn();
+    try {
+      final result = await conn.execute(sql, {
+        ...binds,
+        outName: ora.OracleBind.out(type: ora.OracleDbType.varchar, maxSize: 20),
+      });
+      await conn.commit();
+      return result.outBinds[outName]?.toString();
+    } catch (e) {
+      await _tryRollback(conn);
+      if (e is ora.OracleException) throw _wrap(e);
+      rethrow;
     }
   }
 

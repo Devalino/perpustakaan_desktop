@@ -39,6 +39,14 @@ class _FakeDriver implements OracleDriver {
       throw UnimplementedError();
 
   @override
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  ) async =>
+      'B001';
+
+  @override
   Future<void> close() async {}
 }
 

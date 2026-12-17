@@ -10,6 +10,13 @@ abstract class DbSession {
     String sql, [
     Map<String, Object?> binds = const {},
   ]);
+
+  /// Blok PL/SQL dengan satu OUT VARCHAR2 [outName] (tanpa commit).
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  );
 }
 
 /// Batas antara aplikasi dan package `oracledb`.
@@ -40,6 +47,14 @@ abstract class OracleDriver {
   /// Menjalankan [action] sebagai satu transaksi: COMMIT bila selesai tanpa
   /// error, ROLLBACK bila ada error apa pun (error diteruskan ke pemanggil).
   Future<T> transaction<T>(Future<T> Function(DbSession tx) action);
+
+  /// Menjalankan blok PL/SQL dengan satu parameter OUT (VARCHAR2) bernama
+  /// [outName] dan mengembalikan nilainya. COMMIT dilakukan setelahnya.
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  );
 
   Future<void> close();
 }

@@ -38,6 +38,14 @@ class FakeDriver implements OracleDriver {
       action(_FakeSession());
 
   @override
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  ) async =>
+      'B001';
+
+  @override
   Future<void> close() async => closed = true;
 }
 
@@ -91,4 +99,12 @@ class _FakeSession implements DbSession {
   Future<int> execute(String sql,
           [Map<String, Object?> binds = const {}]) async =>
       1;
+
+  @override
+  Future<String?> executeOutString(
+    String sql,
+    Map<String, Object?> binds,
+    String outName,
+  ) async =>
+      'B001';
 }

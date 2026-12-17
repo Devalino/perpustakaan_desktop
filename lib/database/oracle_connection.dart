@@ -100,6 +100,26 @@ class OracleConnection {
     }
   }
 
+  /// Nomor baru dari NOMOR_DOK lewat fn_nomor_baru, mis. 'B' -> 'B007'.
+  Future<String> nomorBaru(String jenis) async {
+    await open();
+    try {
+      final hasil = await _driver.executeOutString(
+        'BEGIN :hasil := fn_nomor_baru(:jenis); END;',
+        {'jenis': jenis},
+        'hasil',
+      );
+      if (hasil == null || hasil.isEmpty) {
+        throw DatabaseException('Nomor $jenis tidak diperoleh dari database.');
+      }
+      return hasil;
+    } on DatabaseException {
+      rethrow;
+    } catch (e) {
+      throw DatabaseException('Gagal mengambil nomor. Detail: $e', cause: e);
+    }
+  }
+
   /// Uji koneksi sederhana.
   Future<void> ping() async {
     await query('SELECT 1 AS ok FROM DUAL');

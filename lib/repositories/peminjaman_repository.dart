@@ -1,10 +1,8 @@
 import '../database/database_exception.dart';
 import '../database/oracle_connection.dart';
-import '../database/oracle_driver.dart';
 import '../models/transaksi_models.dart';
 import '../utils/format.dart';
-import '../utils/id_format.dart';
-import '../utils/row_reader.dart';
+import 'nomor_helper.dart';
 
 /// Satu buku yang dipinjam: buku dan jumlah eksemplarnya.
 class ItemPinjam {
@@ -80,7 +78,7 @@ class PeminjamanRepository {
     }
 
     return _db.transaction((tx) async {
-      final id = formatId('PJ', await _nextVal(tx, 'seq_peminjaman'));
+      final id = await nomorDariTx(tx, 'PJ');
       await tx.execute(
         'INSERT INTO peminjaman (id_peminjaman, id_anggota, id_petugas, '
         'tanggal_pinjam, tanggal_jatuh_tempo, status_peminjaman) '
@@ -96,35 +94,33 @@ class PeminjamanRepository {
       );
 
       for (final item in items) {
-        // Pengurangan stok atomik: hanya berhasil bila stok masih cukup.
-        final updated = await tx.execute(
-          'UPDATE buku SET stok = stok - :j1 '
-          'WHERE id_buku = :b AND stok >= :j2',
-          {'j1': item.jumlah, 'b': item.idBuku, 'j2': item.jumlah},
-        );
-        if (updated == 0) {
-          throw DatabaseException(
-              'Stok buku ${item.idBuku} tidak mencukupi atau buku tidak '
-              'ditemukan. Peminjaman dibatalkan.');
+        final idDetail = await nomorDariTx(tx, 'D');
+        try {
+          // Stok dikurangi oleh trigger trg_detail_bi. Stok kurang memicu
+          // ORA-20001 dan seluruh transaksi dibatalkan.
+          await tx.execute(
+            'INSERT INTO detail_peminjaman (id_detail, id_peminjaman, id_buku, '
+            'jumlah) VALUES (:d, :p, :b, :j)',
+            {
+              'd': idDetail,
+              'p': id,
+              'b': item.idBuku,
+              'j': item.jumlah,
+            },
+          );
+        } on DatabaseException catch (e) {
+          if (e.code == 20001) {
+            throw DatabaseException(
+              'Stok buku ${item.idBuku} tidak mencukupi. Peminjaman dibatalkan, '
+              'tidak ada data yang tersimpan.',
+              cause: e,
+              code: 20001,
+            );
+          }
+          rethrow;
         }
-        final idDetail = formatId('D', await _nextVal(tx, 'seq_detail'));
-        await tx.execute(
-          'INSERT INTO detail_peminjaman (id_detail, id_peminjaman, id_buku, '
-          'jumlah) VALUES (:d, :p, :b, :j)',
-          {
-            'd': idDetail,
-            'p': id,
-            'b': item.idBuku,
-            'j': item.jumlah,
-          },
-        );
       }
       return id;
     });
-  }
-
-  Future<int> _nextVal(DbSession tx, String sequence) async {
-    final rows = await tx.query('SELECT $sequence.NEXTVAL AS n FROM DUAL');
-    return RowReader(rows.first).integer('n');
   }
 }

@@ -1,10 +1,9 @@
 import '../database/database_exception.dart';
 import '../database/oracle_connection.dart';
-import '../database/oracle_driver.dart';
 import '../models/transaksi_models.dart';
 import '../utils/denda.dart';
 import '../utils/format.dart';
-import '../utils/id_format.dart';
+import 'nomor_helper.dart';
 import '../utils/row_reader.dart';
 
 /// Hasil pemrosesan satu pengembalian.
@@ -91,7 +90,7 @@ class PengembalianRepository {
       final denda = hitungDenda(hariTerlambat: hari, totalEksemplar: total);
 
       final idPengembalian =
-          formatId('PG', await _nextVal(tx, 'seq_pengembalian'));
+          await nomorDariTx(tx, 'PG');
       await tx.execute(
         'INSERT INTO pengembalian (id_pengembalian, id_peminjaman, '
         'tanggal_kembali, denda) '
@@ -132,8 +131,4 @@ class PengembalianRepository {
     });
   }
 
-  Future<int> _nextVal(DbSession tx, String sequence) async {
-    final rows = await tx.query('SELECT $sequence.NEXTVAL AS n FROM DUAL');
-    return RowReader(rows.first).integer('n');
-  }
 }
