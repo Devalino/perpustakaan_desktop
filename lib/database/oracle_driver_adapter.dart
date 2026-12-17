@@ -8,6 +8,7 @@ String _pesan(ora.OracleException e) {
     1017 => ' Username atau password salah.',
     12541 => ' Listener Oracle tidak aktif atau host/port salah.',
     12514 => ' Service name pada DSN tidak dikenal (cek FREEPDB1).',
+    12150 => ' Listener Oracle tidak aktif, periksa lagi',
     _ => '',
   };
   return '${e.code}: ${e.message}.$hint';
