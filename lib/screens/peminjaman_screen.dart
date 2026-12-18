@@ -49,7 +49,10 @@ class _PeminjamanScreenState extends State<PeminjamanScreen> {
       _error = null;
     });
     try {
-      final data = await _repo.list(keyword: _search.text);
+      final data = await _repo.list(
+        keyword: _search.text,
+        status: 'DIPINJAM',
+      );
       if (!mounted) return;
       setState(() {
         _items = data;

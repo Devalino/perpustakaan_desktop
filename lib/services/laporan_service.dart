@@ -122,7 +122,6 @@ class LaporanService {
       kolom: const [
         'ID',
         'Anggota',
-        'Petugas',
         'Tgl pinjam',
         'Jatuh tempo',
         'Buku',
@@ -133,7 +132,6 @@ class LaporanService {
           [
             data[i].idPeminjaman,
             data[i].namaAnggota,
-            data[i].namaPetugas,
             tanggalTampil(data[i].tanggalPinjam),
             tanggalTampil(data[i].tanggalJatuhTempo),
             '${data[i].totalBuku}',

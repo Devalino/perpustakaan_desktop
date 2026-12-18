@@ -77,12 +77,15 @@ class ItemDetail {
   }
 }
 
-/// Satu baris riwayat pengembalian.
+/// Satu baris riwayat pengembalian, dengan data peminjaman untuk rincian.
 class RiwayatPengembalian {
   const RiwayatPengembalian({
     required this.idPengembalian,
     required this.idPeminjaman,
     required this.namaAnggota,
+    required this.tanggalPinjam,
+    required this.tanggalJatuhTempo,
+    required this.totalBuku,
     required this.tanggalKembali,
     required this.denda,
   });
@@ -90,7 +93,14 @@ class RiwayatPengembalian {
   final String idPengembalian;
   final String idPeminjaman;
   final String namaAnggota;
+  final DateTime tanggalPinjam;
+  final DateTime tanggalJatuhTempo;
+
+  /// Total eksemplar pada peminjaman (jumlah seluruh detail).
+  final int totalBuku;
   final DateTime tanggalKembali;
+
+  /// Denda yang tersimpan di PENGEMBALIAN saat proses dijalankan.
   final int denda;
 
   factory RiwayatPengembalian.fromMap(Map<String, Object?> map) {
@@ -99,6 +109,9 @@ class RiwayatPengembalian {
       idPengembalian: r.str('id_pengembalian'),
       idPeminjaman: r.str('id_peminjaman'),
       namaAnggota: r.str('nama_anggota'),
+      tanggalPinjam: r.date('tanggal_pinjam'),
+      tanggalJatuhTempo: r.date('tanggal_jatuh_tempo'),
+      totalBuku: r.integer('total_buku'),
       tanggalKembali: r.date('tanggal_kembali'),
       denda: r.decimal('denda').round(),
     );

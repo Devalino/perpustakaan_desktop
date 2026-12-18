@@ -17,7 +17,7 @@ class _Item {
   _Item(this.buku, this.jumlah);
 
   final Buku buku;
-  final int jumlah;
+  int jumlah;
 }
 
 /// Form peminjaman baru. Menutup dengan ID peminjaman (String) bila berhasil.
@@ -89,10 +89,20 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
     }
   }
 
-  List<Buku> get _bukuTersedia => _buku
-      .where((b) =>
-          b.stok > 0 && !_items.any((i) => i.buku.idBuku == b.idBuku))
-      .toList();
+  /// Jumlah eksemplar buku [idBuku] yang sudah ada di daftar pilihan.
+  int _terpilih(String idBuku) {
+    var total = 0;
+    for (final i in _items) {
+      if (i.buku.idBuku == idBuku) total += i.jumlah;
+    }
+    return total;
+  }
+
+  /// Sisa stok = stok awal dari database dikurangi yang sudah dipilih.
+  int _sisaStok(Buku b) => b.stok - _terpilih(b.idBuku);
+
+  /// Buku yang masih punya sisa stok, termasuk yang sudah ada di daftar.
+  List<Buku> get _bukuTersedia => _buku.where((b) => _sisaStok(b) > 0).toList();
 
   Future<void> _pickDate(bool pinjam) async {
     final picked = await showDatePicker(
@@ -122,18 +132,49 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
       err = 'Pilih buku terlebih dahulu.';
     } else if (j == null || j < 1) {
       err = 'Jumlah minimal 1.';
-    } else if (j > buku.stok) {
-      err = 'Jumlah melebihi stok (${buku.stok}).';
+    } else {
+      final sisa = _sisaStok(buku);
+      if (sisa <= 0) {
+        err = 'Stok buku ini sudah habis dipilih.';
+      } else if (j > sisa) {
+        err = 'Jumlah melebihi sisa stok ($sisa).';
+      }
     }
     if (err != null) {
       setState(() => _itemError = err);
       return;
     }
+
+    final idx = _items.indexWhere((i) => i.buku.idBuku == buku!.idBuku);
     setState(() {
-      _items.add(_Item(buku!, j!));
+      if (idx >= 0) {
+        // Buku yang sama digabung ke baris yang sudah ada.
+        _items[idx].jumlah += j!;
+      } else {
+        _items.add(_Item(buku!, j!));
+      }
       _pilihBuku = null;
       _bukuKey++;
       _jumlah.text = '1';
+      _itemError = null;
+    });
+  }
+
+  void _ubahJumlah(int i, int delta) {
+    final item = _items[i];
+    final baru = item.jumlah + delta;
+    if (baru < 1) return;
+    if (delta > 0 && _sisaStok(item.buku) < 1) return;
+    setState(() {
+      item.jumlah = baru;
+      _itemError = null;
+    });
+  }
+
+  void _hapusItem(int i) {
+    setState(() {
+      _items.removeAt(i);
+      _bukuKey++;
       _itemError = null;
     });
   }
@@ -184,6 +225,50 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
       icon: const Icon(Icons.calendar_today_outlined, size: 18),
       label: Text('$label: ${tanggalTampil(value)}',
           overflow: TextOverflow.ellipsis),
+    );
+  }
+
+  Widget _itemRow(int i) {
+    final item = _items[i];
+    final bisaTambah = _sisaStok(item.buku) > 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${item.buku.idBuku} - ${item.buku.judul}',
+                    overflow: TextOverflow.ellipsis),
+                Text('sisa stok ${_sisaStok(item.buku)}',
+                    style: const TextStyle(
+                        color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Kurangi',
+            icon: const Icon(Icons.remove_circle_outline, size: 20),
+            onPressed: item.jumlah > 1 ? () => _ubahJumlah(i, -1) : null,
+          ),
+          SizedBox(
+            width: 32,
+            child: Text('${item.jumlah}', textAlign: TextAlign.center),
+          ),
+          IconButton(
+            tooltip: 'Tambah',
+            icon: const Icon(Icons.add_circle_outline, size: 20),
+            onPressed: bisaTambah ? () => _ubahJumlah(i, 1) : null,
+          ),
+          IconButton(
+            tooltip: 'Hapus dari daftar',
+            icon: const Icon(Icons.delete_outline,
+                size: 20, color: AppColors.danger),
+            onPressed: () => _hapusItem(i),
+          ),
+        ],
+      ),
     );
   }
 
@@ -257,7 +342,8 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
                     for (final b in _bukuTersedia)
                       DropdownMenuItem(
                         value: b.idBuku,
-                        child: Text('${b.idBuku} - ${b.judul} (stok ${b.stok})',
+                        child: Text(
+                            '${b.idBuku} - ${b.judul} (sisa ${_sisaStok(b)})',
                             overflow: TextOverflow.ellipsis),
                       ),
                   ],
@@ -293,25 +379,7 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
           if (_items.isEmpty)
             const Text('Belum ada buku.',
                 style: TextStyle(color: AppColors.muted)),
-          for (var i = 0; i < _items.length; i++)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                      '${_items[i].buku.idBuku} - ${_items[i].buku.judul}',
-                      overflow: TextOverflow.ellipsis),
-                ),
-                Text('x${_items[i].jumlah}'),
-                IconButton(
-                  tooltip: 'Hapus dari daftar',
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => setState(() {
-                    _items.removeAt(i);
-                    _bukuKey++;
-                  }),
-                ),
-              ],
-            ),
+          for (var i = 0; i < _items.length; i++) _itemRow(i),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 14),

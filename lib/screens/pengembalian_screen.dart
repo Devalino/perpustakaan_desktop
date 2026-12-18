@@ -11,6 +11,7 @@ import '../utils/denda.dart';
 import '../utils/format.dart';
 import '../widgets/master_data_view.dart';
 import '../widgets/status_chip.dart';
+import 'pengembalian_detail_dialog.dart';
 import 'pengembalian_dialog.dart';
 
 class PengembalianScreen extends StatefulWidget {
@@ -129,6 +130,16 @@ class _PengembalianScreenState extends State<PengembalianScreen> {
     );
   }
 
+  void _lihatRincian(RiwayatPengembalian r) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => PengembalianDetailDialog(
+        repository: _pinjamRepo,
+        pengembalian: r,
+      ),
+    );
+  }
+
   Widget _tabelRiwayat() {
     return DataTable(
       columns: const [
@@ -137,6 +148,7 @@ class _PengembalianScreenState extends State<PengembalianScreen> {
         DataColumn(label: Text('Anggota')),
         DataColumn(label: Text('Tgl kembali')),
         DataColumn(label: Text('Denda'), numeric: true),
+        DataColumn(label: Text('Aksi')),
       ],
       rows: [
         for (final r in _hist)
@@ -149,6 +161,11 @@ class _PengembalianScreenState extends State<PengembalianScreen> {
               rupiah(r.denda),
               style: TextStyle(
                   color: r.denda > 0 ? AppColors.danger : AppColors.muted),
+            )),
+            DataCell(IconButton(
+              tooltip: 'Lihat rincian',
+              icon: const Icon(Icons.visibility_outlined, size: 20),
+              onPressed: () => _lihatRincian(r),
             )),
           ]),
       ],

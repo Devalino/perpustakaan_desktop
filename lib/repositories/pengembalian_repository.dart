@@ -32,6 +32,10 @@ class PengembalianRepository {
     final k = '%${keyword.trim().toUpperCase()}%';
     final rows = await _db.query(
       'SELECT g.id_pengembalian, g.id_peminjaman, a.nama_anggota, '
+      "TO_CHAR(p.tanggal_pinjam, 'YYYY-MM-DD') AS tanggal_pinjam, "
+      "TO_CHAR(p.tanggal_jatuh_tempo, 'YYYY-MM-DD') AS tanggal_jatuh_tempo, "
+      '(SELECT NVL(SUM(d.jumlah), 0) FROM detail_peminjaman d '
+      ' WHERE d.id_peminjaman = p.id_peminjaman) AS total_buku, '
       "TO_CHAR(g.tanggal_kembali, 'YYYY-MM-DD') AS tanggal_kembali, g.denda "
       'FROM pengembalian g '
       'JOIN peminjaman p ON p.id_peminjaman = g.id_peminjaman '
