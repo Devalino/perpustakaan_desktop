@@ -12,6 +12,7 @@ import '../repositories/petugas_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/denda.dart';
 import '../utils/format.dart';
+import 'buku_lookup_dialog.dart';
 
 class _Item {
   _Item(this.buku, this.jumlah);
@@ -48,7 +49,6 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
 
   final List<_Item> _items = [];
   String? _pilihBuku;
-  int _bukuKey = 0;
   final _jumlah = TextEditingController(text: '1');
   String? _itemError;
 
@@ -101,8 +101,30 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
   /// Sisa stok = stok awal dari database dikurangi yang sudah dipilih.
   int _sisaStok(Buku b) => b.stok - _terpilih(b.idBuku);
 
-  /// Buku yang masih punya sisa stok, termasuk yang sudah ada di daftar.
-  List<Buku> get _bukuTersedia => _buku.where((b) => _sisaStok(b) > 0).toList();
+  /// Total eksemplar seluruh daftar (dasar denda per hari).
+  int get _totalEksemplar => _items.fold(0, (s, i) => s + i.jumlah);
+
+  String _labelPilihan() {
+    if (_pilihBuku == null) return 'Cari buku...';
+    for (final b in _buku) {
+      if (b.idBuku == _pilihBuku) return '${b.idBuku} - ${b.judul}';
+    }
+    return _pilihBuku!;
+  }
+
+  Future<void> _cariBuku() async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (_) => BukuLookupDialog(buku: _buku, sisaStok: _sisaStok),
+    );
+    if (id != null) {
+      setState(() {
+        _pilihBuku = id;
+        _itemError = null;
+      });
+    }
+  }
+
 
   Future<void> _pickDate(bool pinjam) async {
     final picked = await showDatePicker(
@@ -154,7 +176,6 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
         _items.add(_Item(buku!, j!));
       }
       _pilihBuku = null;
-      _bukuKey++;
       _jumlah.text = '1';
       _itemError = null;
     });
@@ -174,7 +195,6 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
   void _hapusItem(int i) {
     setState(() {
       _items.removeAt(i);
-      _bukuKey++;
       _itemError = null;
     });
   }
@@ -333,21 +353,11 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
             children: [
               Expanded(
                 flex: 4,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey(_bukuKey),
-                  isExpanded: true,
-                  initialValue: _pilihBuku,
-                  decoration: const InputDecoration(labelText: 'Buku'),
-                  items: [
-                    for (final b in _bukuTersedia)
-                      DropdownMenuItem(
-                        value: b.idBuku,
-                        child: Text(
-                            '${b.idBuku} - ${b.judul} (sisa ${_sisaStok(b)})',
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _pilihBuku = v),
+                child: OutlinedButton.icon(
+                  onPressed: _cariBuku,
+                  icon: const Icon(Icons.search, size: 18),
+                  label: Text(_labelPilihan(),
+                      overflow: TextOverflow.ellipsis),
                 ),
               ),
               const SizedBox(width: 12),
@@ -380,6 +390,23 @@ class _PeminjamanFormDialogState extends State<PeminjamanFormDialog> {
             const Text('Belum ada buku.',
                 style: TextStyle(color: AppColors.muted)),
           for (var i = 0; i < _items.length; i++) _itemRow(i),
+          if (_items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                'Denda per hari keterlambatan: '
+                '${rupiah(_totalEksemplar * tarifDendaPerHari)}\n'
+                '($_totalEksemplar eksemplar x ${rupiah(tarifDendaPerHari)})',
+              ),
+            ),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 14),

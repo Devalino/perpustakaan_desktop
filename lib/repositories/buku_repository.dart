@@ -23,28 +23,44 @@ class BukuRepository {
     return rows.map(Buku.fromMap).toList();
   }
 
-  /// Menambah buku dengan ID otomatis (B001, B002, ...). Mengembalikan ID baru.
-  /// `idBuku` pada [buku] diabaikan.
-  Future<String> tambah(Buku buku) async {
-    final rows = await _db.query('SELECT seq_buku.NEXTVAL AS n FROM DUAL');
-    final id = formatId('B', RowReader(rows.first).integer('n'));
+  /// Saran kode berikutnya (B001, B002, ...). Hanya saran di form: yang
+  /// menjamin keunikan adalah primary key di database.
+  Future<String> saranId() async {
+    final rows = await _db.query(
+      'SELECT NVL(MAX(TO_NUMBER(SUBSTR(id_buku, 2))), 0) AS n FROM buku '
+      "WHERE REGEXP_LIKE(id_buku, '^B[0-9]{3}\$')",
+    );
+    return formatId('B', RowReader(rows.first).integer('n') + 1);
+  }
 
-    // Nilai kosong ditulis sebagai NULL langsung di SQL (bukan bind).
+  /// Menambah buku dengan kode yang diisi pengguna. Kode yang sudah dipakai
+  /// ditolak database (ORA-00001) dan diterjemahkan menjadi pesan ramah.
+  Future<void> tambah(Buku buku) async {
     final penerbit = buku.penerbit == null ? 'NULL' : ':penerbit';
     final tahun = buku.tahunTerbit == null ? 'NULL' : ':tahun';
-    await _db.execute(
-      'INSERT INTO buku (id_buku, judul, penulis, penerbit, tahun_terbit, stok) '
-      'VALUES (:id, :judul, :penulis, $penerbit, $tahun, :stok)',
-      {
-        'id': id,
-        'judul': buku.judul,
-        'penulis': buku.penulis,
-        if (buku.penerbit != null) 'penerbit': buku.penerbit,
-        if (buku.tahunTerbit != null) 'tahun': buku.tahunTerbit,
-        'stok': buku.stok,
-      },
-    );
-    return id;
+    try {
+      await _db.execute(
+        'INSERT INTO buku (id_buku, judul, penulis, penerbit, tahun_terbit, stok) '
+        'VALUES (:id, :judul, :penulis, $penerbit, $tahun, :stok)',
+        {
+          'id': buku.idBuku,
+          'judul': buku.judul,
+          'penulis': buku.penulis,
+          if (buku.penerbit != null) 'penerbit': buku.penerbit,
+          if (buku.tahunTerbit != null) 'tahun': buku.tahunTerbit,
+          'stok': buku.stok,
+        },
+      );
+    } on DatabaseException catch (e) {
+      if (e.code == 1) {
+        throw DatabaseException(
+          'Kode ${buku.idBuku} sudah dipakai buku lain. Silakan gunakan kode lain.',
+          cause: e,
+          code: 1,
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<void> ubah(Buku buku) async {

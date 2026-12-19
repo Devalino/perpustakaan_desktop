@@ -18,6 +18,7 @@ class BukuFormDialog extends StatefulWidget {
 
 class _BukuFormDialogState extends State<BukuFormDialog> {
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _kode;
   late final TextEditingController _judul;
   late final TextEditingController _penulis;
   late final TextEditingController _penerbit;
@@ -26,25 +27,52 @@ class _BukuFormDialogState extends State<BukuFormDialog> {
   bool _saving = false;
   String? _error;
 
+  bool get _editing => widget.existing != null;
+
   @override
   void initState() {
     super.initState();
     final b = widget.existing;
+    _kode = TextEditingController(text: b?.idBuku ?? '');
     _judul = TextEditingController(text: b?.judul ?? '');
     _penulis = TextEditingController(text: b?.penulis ?? '');
     _penerbit = TextEditingController(text: b?.penerbit ?? '');
     _tahun = TextEditingController(text: b?.tahunTerbit?.toString() ?? '');
     _stok = TextEditingController(text: b?.stok.toString() ?? '0');
+    if (!_editing) _muatSaran();
+  }
+
+  /// Mengisi kode dengan saran nomor berikutnya. Pengguna boleh mengubahnya.
+  Future<void> _muatSaran() async {
+    try {
+      final saran = await widget.repository.saranId();
+      if (!mounted) return;
+      setState(() {
+        _kode.text = saran;
+      });
+    } catch (_) {
+      // Saran gagal dimuat: pengguna tetap bisa mengetik kode sendiri.
+    }
   }
 
   @override
   void dispose() {
+    _kode.dispose();
     _judul.dispose();
     _penulis.dispose();
     _penerbit.dispose();
     _tahun.dispose();
     _stok.dispose();
     super.dispose();
+  }
+
+  String? _validasiKode(String? v) {
+    final t = (v ?? '').trim().toUpperCase();
+    if (t.isEmpty) return 'Wajib diisi';
+    if (!RegExp(r'^B[0-9]{3}$').hasMatch(t)) {
+      return 'Format harus B diikuti 3 angka, mis. B001';
+    }
+    return null;
   }
 
   String? _wajib(String? v, {int max = 100}) {
@@ -85,7 +113,9 @@ class _BukuFormDialogState extends State<BukuFormDialog> {
     final penerbit = _penerbit.text.trim();
     final tahun = _tahun.text.trim();
     final buku = Buku(
-      idBuku: widget.existing?.idBuku ?? '',
+      idBuku: _editing
+          ? widget.existing!.idBuku
+          : _kode.text.trim().toUpperCase(),
       judul: _judul.text.trim(),
       penulis: _penulis.text.trim(),
       penerbit: penerbit.isEmpty ? null : penerbit,
@@ -94,14 +124,15 @@ class _BukuFormDialogState extends State<BukuFormDialog> {
     );
 
     try {
-      if (widget.existing == null) {
-        await widget.repository.tambah(buku);
-      } else {
+      if (_editing) {
         await widget.repository.ubah(buku);
+      } else {
+        await widget.repository.tambah(buku);
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on DatabaseException catch (e) {
+      // Isian form tetap ada agar pengguna bisa mengganti kodenya.
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -112,9 +143,8 @@ class _BukuFormDialogState extends State<BukuFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final editing = widget.existing != null;
     return AlertDialog(
-      title: Text(editing ? 'Ubah Buku' : 'Tambah Buku'),
+      title: Text(_editing ? 'Ubah Buku' : 'Tambah Buku'),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -124,13 +154,22 @@ class _BukuFormDialogState extends State<BukuFormDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (editing)
+                if (_editing)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       'ID: ${widget.existing!.idBuku}',
                       style: const TextStyle(color: AppColors.muted),
                     ),
+                  )
+                else
+                  TextFormField(
+                    controller: _kode,
+                    decoration: const InputDecoration(
+                      labelText: 'Kode buku *',
+                      helperText: 'Format B001. Saran nomor berikutnya sudah diisi.',
+                    ),
+                    validator: _validasiKode,
                   ),
                 TextFormField(
                   controller: _judul,
